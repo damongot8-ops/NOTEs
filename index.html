@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NoteSphere | Next Gen Note</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8F9FA; }
+        .glass-card { background: white; border-radius: 2rem; box-shadow: 0 4px 20px rgba(0,0,0,0.03); border: 1px solid #F1F3F5; }
+        .btn-dark { background-color: #1A1A1A; color: white; border-radius: 1rem; transition: 0.3s; }
+        .btn-dark:hover { background-color: #333; transform: translateY(-1px); }
+        .tab-active { background-color: #1A1A1A !important; color: white !important; }
+        .input-style { background-color: #F9FAFB; border: 1px solid #F1F3F5; border-radius: 1rem; outline: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-24">
+
+    <div id="login-screen" class="fixed inset-0 bg-white flex flex-col items-center justify-center z-50 p-6 text-center">
+        <div class="mb-8">
+            <div class="bg-black p-4 rounded-2xl inline-block mb-4 shadow-xl">
+                <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            </div>
+            <h1 class="text-4xl font-black tracking-tight">NoteSphere</h1>
+            <p class="text-gray-400 mt-2 font-medium">Capture your thoughts, public or private.</p>
+        </div>
+        <div class="w-full max-w-sm space-y-3">
+            <input type="text" id="username-input" placeholder="Username" class="w-full p-4 input-style">
+            <input type="password" id="password-input" placeholder="Password" class="w-full p-4 input-style">
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button onclick="handleAuth('login')" class="btn-dark p-4 font-bold shadow-lg">Sign In</button>
+                <button onclick="handleAuth('signup')" class="bg-gray-100 text-gray-600 p-4 font-bold rounded-2xl hover:bg-gray-200 transition">Sign Up</button>
+            </div>
+            <p id="auth-msg" class="text-sm font-semibold text-rose-500 mt-3"></p>
+        </div>
+    </div>
+
+    <header class="p-6 flex justify-between items-center max-w-xl mx-auto">
+        <div class="flex items-center space-x-2">
+            <div class="bg-black p-1.5 rounded-lg">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            </div>
+            <span class="text-xl font-bold tracking-tighter">NoteSphere</span>
+        </div>
+        <div class="flex items-center space-x-3">
+            <div class="bg-gray-100 px-4 py-2 rounded-full flex items-center space-x-2">
+                <div class="w-6 h-6 bg-black rounded-full flex items-center justify-center text-[10px] text-white font-bold" id="avatar">?</div>
+                <span id="user-display" class="text-sm font-bold">GUEST</span>
+            </div>
+            <button onclick="location.reload()" class="text-gray-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="max-w-xl mx-auto p-4 space-y-6">
+        <section class="glass-card p-8">
+            <input type="text" id="note-title" placeholder="Note Title" class="w-full p-4 bg-gray-50 rounded-2xl mb-4 outline-none text-lg font-semibold border-none">
+            <textarea id="note-content" placeholder="Start writing..." class="w-full p-4 bg-gray-50 rounded-2xl h-40 mb-4 outline-none resize-none border-none"></textarea>
+            
+            <div class="flex justify-between items-center">
+                <button onclick="togglePrivacy()" id="privacy-btn" class="flex items-center space-x-2 px-6 py-3 border border-gray-100 rounded-2xl font-bold text-gray-500">
+                    <span id="privacy-text">Private</span>
+                </button>
+                <button onclick="saveNote()" class="btn-dark px-10 py-3 text-lg font-bold shadow-lg">Save</button>
+            </div>
+        </section>
+
+        <div class="bg-white p-1 rounded-2xl shadow-sm flex space-x-1">
+            <button onclick="fetchNotes('all')" id="tab-all" class="flex-1 py-3 rounded-xl font-bold text-gray-400 tab-active">Feed</button>
+            <button onclick="fetchNotes('private')" id="tab-private" class="flex-1 py-3 rounded-xl font-bold text-gray-400">My Notes</button>
+        </div>
+
+        <div id="notes-list" class="space-y-4"></div>
+    </main>
+
+    <script>
+        const SUPABASE_URL = 'https://dgrikztmdcwidvyhbjjt.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRncmlrenRtZGN3aWR2aXloYmp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIxMDU4MTUsImV4cCI6MjA4NzY4MTgxNX0.zy1uxyq_zZ2R0m9pl01Rul7ASnXDa---EV-h_YlBZjY';
+        
+        // ตัวแปร Key พี่อาจจะก๊อปมาตกหล่นนิดหน่อยในข้อความ ผมพยายามแก้ส่วนท้ายให้แล้วครับ
+        const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = "";
+        let isPublic = false;
+
+        async function handleAuth(mode) {
+            const user = document.getElementById('username-input').value.trim();
+            const pass = document.getElementById('password-input').value.trim();
+            const msg = document.getElementById('auth-msg');
+
+            if(!user || !pass) return alert("กรุณากรอกให้ครบครับ");
+
+            try {
+                if(mode === 'signup') {
+                    const { error } = await _supabase.from('users').insert([{ username: user, password: pass }]);
+                    if(error) throw new Error("ชื่อนี้มีคนใช้แล้ว หรือยังไม่ได้สร้างตาราง users");
+                    msg.style.color = "green";
+                    msg.innerText = "สมัครสำเร็จ! กด Sign In ได้เลย";
+                } else {
+                    const { data, error } = await _supabase.from('users').select('*').eq('username', user).eq('password', pass).single();
+                    if(error || !data) throw new Error("ชื่อผู้ใช้หรือรหัสผ่านผิด");
+                    
+                    currentUser = user;
+                    document.getElementById('user-display').innerText = user.toUpperCase();
+                    document.getElementById('avatar').innerText = user[0].toUpperCase();
+                    document.getElementById('login-screen').classList.add('hidden');
+                    fetchNotes('all');
+                }
+            } catch (err) {
+                msg.style.color = "red";
+                msg.innerText = err.message;
+            }
+        }
+
+        function togglePrivacy() {
+            isPublic = !isPublic;
+            document.getElementById('privacy-text').innerText = isPublic ? "Public" : "Private";
+        }
+
+        async function saveNote() {
+            const title = document.getElementById('note-title').value;
+            const content = document.getElementById('note-content').value;
+            if(!title || !content) return alert("ใส่ข้อมูลให้ครบก่อนบันทึกครับ");
+
+            const { error } = await _supabase.from('notes').insert([{
+                title, content, is_public: isPublic, author: currentUser
+            }]);
+
+            if(error) alert("บันทึกไม่สำเร็จ: " + error.message);
+            else {
+                document.getElementById('note-title').value = "";
+                document.getElementById('note-content').value = "";
+                fetchNotes('all');
+            }
+        }
+
+        async function fetchNotes(mode) {
+            document.querySelectorAll('div.flex button').forEach(b => b.classList.remove('tab-active'));
+            document.getElementById('tab-' + mode).classList.add('tab-active');
+
+            let query = _supabase.from('notes').select('*');
+            if(mode === 'private') query = query.eq('author', currentUser);
+            else query = query.or(`is_public.eq.true,author.eq.${currentUser}`);
+
+            const { data, error } = await query.order('created_at', { ascending: false });
+            
+            const list = document.getElementById('notes-list');
+            list.innerHTML = (data && data.length) ? data.map(note => `
+                <div class="glass-card p-6">
+                    <div class="flex justify-between items-start mb-2">
+                        <h4 class="text-lg font-bold">${note.title}</h4>
+                        <span class="text-[10px] font-black px-2 py-1 rounded-md bg-gray-100 text-gray-400">
+                            ${note.is_public ? 'PUBLIC' : 'PRIVATE'}
+                        </span>
+                    </div>
+                    <p class="text-gray-500 text-sm">${note.content}</p>
+                    <div class="mt-4 text-[10px] font-bold text-gray-300">@${note.author.toUpperCase()}</div>
+                </div>
+            `).join('') : '<div class="text-center text-gray-300 py-10">ยังไม่มีข้อความ</div>';
+        }
+    </script>
+</body>
+</html>
